@@ -1,0 +1,102 @@
+
+<% layout('layouts/boilerplate') %>
+
+<div class="listing-card-show">
+  <img src="<%= listing.image?.url %>" alt="<%= listing.title %>" class="listing-img-show">
+
+  <div class="p-4">
+    <h1 class="h3 mb-2"><%= listing.title %></h1>
+    <p class="text-muted mb-1"><%= listing.location %>, <%= listing.country %></p>
+    <p class="price-tag mb-3">₹<%= listing.price %></p>
+
+    <hr>
+    <p>Owned by: <i class="owner"><%= listing.owner.username %></i></p>
+    <h5>Description</h5>
+    <p><%= listing.description || "No description available." %></p>
+
+    <hr>
+    <% if (currentUser && currentUser._id.equals(listing.owner._id)) { %>
+      <div class="d-flex gap-2 mt-3">
+        <a href="/listings/<%= listing._id %>/edit" class="btn btn-warning">Edit</a>
+        <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST" 
+              onsubmit="return confirm('Delete this listing permanently?');">
+          <button type="submit" class="btn btn-outline-danger rounded-pill px-3">🗑 Delete</button>
+        </form>
+        <a href="/listings" class="btn btn-light">Back</a>
+      </div>
+    <% } %>
+
+    <!-- Review Form -->
+    <div class="mt-4">
+      <h5>Leave a Review</h5>
+      <form action="/listings/<%= listing._id %>/reviews" method="POST" novalidate class="needs-validation">
+        
+        <!-- Comment -->
+        <div class="mb-3">
+          <label for="comment" class="form-label">Comment:</label>
+          <textarea class="form-control" id="comment" name="review[comment]" rows="3" required></textarea>
+          <div class="invalid-feedback">Please provide a comment.</div>
+        </div>
+
+        <!-- Star Rating (1–5 mandatory) -->
+        <fieldset class="starability-basic">
+          <legend>Rate this listing:</legend>
+
+          <input type="radio" id="rate1" name="review[rating]" value="1" required />
+          <label for="rate1" title="Terrible">1 star</label>
+
+          <input type="radio" id="rate2" name="review[rating]" value="2" />
+          <label for="rate2" title="Not good">2 stars</label>
+
+          <input type="radio" id="rate3" name="review[rating]" value="3" />
+          <label for="rate3" title="Average">3 stars</label>
+
+          <input type="radio" id="rate4" name="review[rating]" value="4" />
+          <label for="rate4" title="Very good">4 stars</label>
+
+          <input type="radio" id="rate5" name="review[rating]" value="5" />
+          <label for="rate5" title="Amazing">5 stars</label>
+
+          <div class="invalid-feedback">Please select a rating (1–5).</div>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary mt-3">Submit Review</button>
+      </form>
+
+      <!-- Display Reviews -->
+      <p class="mt-3">All Reviews <b>(<%= listing.reviews.length %>)</b></p>
+      <div class="row">
+        <% for (let review of listing.reviews) { %>
+          <div class="card mb-3 p-3">
+            <h4>
+              <% if (review.author) { %>
+                @<%= review.author.username %>
+              <% } else { %>
+                <em>@Unknown User</em>
+              <% } %>
+            </h4>
+
+            <p><strong>Comment:</strong> <%= review.comment %></p>
+            <p>
+              <strong>Rating:</strong>
+              <% for (let i = 1; i <= 5; i++) { %>
+                <% if (i <= review.rating) { %>
+                  <span class="star filled">&#9733;</span>
+                <% } else { %>
+                  <span class="star">&#9734;</span>
+                <% } %>
+              <% } %>
+            </p>
+            <p><small>Reviewed on: <%= review.createdAt.toLocaleDateString() %></small></p>
+
+            <% if (currentUser && review.author && currentUser._id.equals(review.author._id)) { %>
+              <form action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE" method="POST">
+                <button class="btn btn-sm btn-dark">Delete</button>
+              </form>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
