@@ -19,6 +19,7 @@ const flash = require("connect-flash");
 const passport = require("passport");
 const LocalStrategy = require("passport-local");
 const User = require("./models/user");
+const { saveRedirectTo } = require("./middleware");
 
 // ================== APP CONFIG ==================
 const app = express();
@@ -27,7 +28,7 @@ const dburl = process.env.atlasdb_URI;
 
 // ================== DB CONNECTION ==================
 mongoose.connect(dburl)
-  .then(() => console.log(" Connected to MongoDB"))
+  .then(() => console.log("Connected to MongoDB"))
   .catch((err) => console.error("Error connecting to MongoDB:", err));
 
 // ================== VIEW ENGINE ==================
@@ -35,20 +36,22 @@ app.engine("ejs", ejsMate);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+// ================== MIDDLEWARE ==================
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(methodOverride("_method"));
+app.use(express.static(path.join(__dirname, "public")));
+
 // ================== SESSION STORE ==================
 const store = MongoStore.create({
   mongoUrl: dburl,
-  crypto: {
-    secret: process.env.SECRET,
-  },
-  touchAfter: 24 * 3600, // time period in seconds
+  crypto: { secret: process.env.SECRET },
+  touchAfter: 24 * 3600
 });
 
-store.on("error", function (e) {
-  console.log("SESSION STORE ERROR", e);
-});
+store.on("error", e => console.log("SESSION STORE ERROR", e));
 
-const sessionOptions = {
+app.use(session({
   store,
   secret: process.env.SECRET,
   resave: false,
@@ -56,17 +59,11 @@ const sessionOptions = {
   cookie: {
     httpOnly: true,
     expires: Date.now() + 1000 * 60 * 60 * 24 * 7, // 1 week
-    maxAge: 1000 * 60 * 60 * 24 * 7,
-  },
-};
+    maxAge: 1000 * 60 * 60 * 24 * 7
+  }
+}));
 
-// ================== MIDDLEWARE ==================
-app.use(session(sessionOptions));
 app.use(flash());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(methodOverride("_method"));
-app.use(express.static(path.join(__dirname, "public")));
 
 // ================== PASSPORT CONFIG ==================
 app.use(passport.initialize());
@@ -82,12 +79,18 @@ app.use((req, res, next) => {
   res.locals.currentUser = req.user;
   next();
 });
-app.use(require("./middleware").saveRedirectTo);
+
+app.use(saveRedirectTo);
 
 // ================== ROUTES ==================
 app.use("/listings/:id/reviews", reviewsRouter);
 app.use("/listings", listingRouter);
 app.use("/", userRouter);
+
+// ================== ROOT ROUTE ==================
+app.get("/", (req, res) => {
+  res.redirect("/listings"); // or render a homepage
+});
 
 // ================== 404 HANDLER ==================
 app.all("*", (req, res, next) => {
@@ -103,5 +106,5 @@ app.use((err, req, res, next) => {
 
 // ================== SERVER ==================
 app.listen(port, () => {
-  console.log(` Server running on http://localhost:${port}`);
+  console.log(`Server running on port ${port}`);
 });
